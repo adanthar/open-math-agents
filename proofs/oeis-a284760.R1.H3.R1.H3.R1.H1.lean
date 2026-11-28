@@ -2,6 +2,21 @@ import OMAReductions.R_oeis_a284760_R1_H3_R1_H3_R1
 import Mathlib.NumberTheory.Multiplicity
 import Mathlib.FieldTheory.Finite.Basic
 
+/-!
+Step H1 of reduction R1 of step H3 of reduction R1 of step H3 of reduction R1 for A284760.
+
+Let `n = p^k t` be odd, `p` prime, `p ∤ t`, `p - 1 ∤ n - 3`, and `p² ∤ A₁ = ∑_{i<p} i^(n-3)`.
+Put `m = n - 3` (even), `e = n - 2` (odd), `S = ∑_{i<n} i^e`, `V = ∑_{i<n} i^m`. Then `p ≥ 5`.
+
+* `p ∣ A₁` since `p - 1 ∤ m` (`FiniteField.sum_pow_lt_card_sub_one`), so `A₁ = p c` with `p ∤ c`.
+* Lifting: `∑_{i<p^(j+1)} i^m ≡ p ∑_{i<p^j} i^m (mod p^(j+2))` for `j ≥ 1`, using the three-term
+  binomial expansion, `p ∣ ∑_{b<p} b`, `p ∣ ∑_{b<p} b²` and `p^j ∣ ∑_{a<p^j} a^(m-1)` (odd
+  exponent). Hence `∑_{i<p^k} i^m ≡ p^(k-1) A₁ (mod p^(k+1))`.
+* Periodicity: `V ≡ t ∑_{i<p^k} i^m ≡ t p^k c (mod p^(k+1))`, so `V = p^k W` with `p ∤ W`.
+* Pairing to second order: `2S ≡ e n V (mod n³)`, since `∑_{i<n} i^(e-2) ≡ 0 (mod n)`.
+* If `n^4 ∣ S` then `p^(2k+1) ∣ e n V = p^(2k) (e t W)`, so `p ∣ e t W`, impossible.
+-/
+
 namespace OMA.A284760H331
 
 open Finset
@@ -334,3 +349,139 @@ lemma pair2 (N e' : ℕ) (hN : Odd N) (he' : Odd e') :
   exact ⟨(((e' + 2).choose 2 : ℕ) : ℤ) * c, by ring⟩
 
 end OMA.A284760H331
+
+open Finset in
+theorem OMA.solution : OMA.R_oeis_a284760_R1_H3_R1_H3_R1.H1 := by
+  unfold OMA.R_oeis_a284760_R1_H3_R1_H3_R1.H1
+  intro n p hodd hp hpn hpm hA h0
+  have hp2 : p ≠ 2 := by
+    rintro rfl
+    exact (Nat.not_even_iff_odd.2 hodd) (even_iff_two_dvd.2 hpn)
+  have hn0 : n ≠ 0 := by
+    rintro rfl
+    exact (Nat.not_even_iff_odd.2 hodd) ⟨0, rfl⟩
+  have hpn' : p ≤ n := Nat.le_of_dvd (Nat.pos_of_ne_zero hn0) hpn
+  have hp3 : p ≠ 3 := by
+    rintro rfl
+    apply hpm
+    obtain ⟨r, hr⟩ := hodd
+    exact ⟨r - 1, by omega⟩
+  have hp5 : 5 ≤ p := by
+    have := hp.two_le
+    have h4 : p ≠ 4 := by
+      rintro rfl
+      exact absurd hp (by norm_num)
+    omega
+  obtain ⟨k, t, ht, rfl⟩ := Nat.exists_eq_pow_mul_and_not_dvd hn0 p hp.one_lt.ne'
+  have hk : 1 ≤ k := by
+    by_contra hlt
+    push Not at hlt
+    interval_cases k
+    simp only [pow_zero, one_mul] at hpn
+    exact ht hpn
+  have hpos : 0 < p ^ k * t := Nat.pos_of_ne_zero hn0
+  have hNodd : Odd (p ^ k * t) := hodd
+  obtain ⟨r, hr⟩ := hNodd
+  have hev : Even (p ^ k * t - 5) := ⟨r - 2, by omega⟩
+  generalize hm'def : p ^ k * t - 5 = m' at hev
+  have hm_eq : p ^ k * t - 3 = m' + 2 := by omega
+  have he_eq : p ^ k * t - 2 = m' + 3 := by omega
+  rw [he_eq] at h0
+  rw [hm_eq] at hpm hA
+  have hp0 : (p : ℤ) ≠ 0 := by exact_mod_cast hp.ne_zero
+  -- (1) `A₁ = ∑_{i<p} i^(m'+2) = p c` with `p ∤ c`
+  have hA1 := OMA.A284760H331.sum_range_prime_pow_dvd p (m' + 2) hp hpm
+  have hA1' : ¬ (p : ℤ) ^ 2 ∣ ∑ i ∈ range p, ((i : ℕ) : ℤ) ^ (m' + 2) := by
+    intro h
+    apply hA
+    have heq : ∑ i ∈ range p, ((i : ℕ) : ℤ) ^ (m' + 2) =
+        ((∑ i ∈ Ico 1 p, i ^ (m' + 2) : ℕ) : ℤ) := by
+      push_cast
+      rw [range_eq_Ico, sum_eq_sum_Ico_succ_bot hp.pos]
+      simp
+    rw [heq] at h
+    exact_mod_cast h
+  obtain ⟨c, hc⟩ := hA1
+  have hc' : ¬ (p : ℤ) ∣ c := fun h => hA1' (by rw [hc, pow_two]; exact mul_dvd_mul_left _ h)
+  -- (2) `V ≡ t p^k c (mod p^(k+1))`
+  have hlift := OMA.A284760H331.lift p m' hp hp5 hev k hk
+  have hper := OMA.A284760H331.periodic2 p m' k t hp hp2 hev hk
+  have hV : (p : ℤ) ^ (k + 1) ∣ ∑ i ∈ range (p ^ k * t), ((i : ℕ) : ℤ) ^ (m' + 2) -
+      (t : ℤ) * (p : ℤ) ^ k * c := by
+    have key : ∑ i ∈ range (p ^ k * t), ((i : ℕ) : ℤ) ^ (m' + 2) - (t : ℤ) * (p : ℤ) ^ k * c =
+        (∑ i ∈ range (p ^ k * t), ((i : ℕ) : ℤ) ^ (m' + 2) -
+          (t : ℤ) * ∑ i ∈ range (p ^ k), ((i : ℕ) : ℤ) ^ (m' + 2)) +
+        (t : ℤ) * (∑ i ∈ range (p ^ k), ((i : ℕ) : ℤ) ^ (m' + 2) -
+          (p : ℤ) ^ (k - 1) * ∑ i ∈ range p, ((i : ℕ) : ℤ) ^ (m' + 2)) := by
+      rw [hc]
+      have hk' : (p : ℤ) ^ k = (p : ℤ) ^ (k - 1) * p := by
+        rw [← pow_succ, Nat.sub_add_cancel hk]
+      rw [hk']
+      ring
+    rw [key]
+    exact dvd_add hper (dvd_mul_of_dvd_right hlift (t : ℤ))
+  have hVk : (p : ℤ) ^ k ∣ ∑ i ∈ range (p ^ k * t), ((i : ℕ) : ℤ) ^ (m' + 2) := by
+    have h1 : (p : ℤ) ^ k ∣ (p : ℤ) ^ (k + 1) := pow_dvd_pow _ (by omega)
+    have h2 := dvd_trans h1 hV
+    have h3 : (p : ℤ) ^ k ∣ (t : ℤ) * (p : ℤ) ^ k * c :=
+      dvd_mul_of_dvd_left (dvd_mul_left _ _) _
+    have := dvd_add h2 h3
+    rwa [sub_add_cancel] at this
+  obtain ⟨W, hW⟩ := hVk
+  have hWt : (p : ℤ) ∣ W - (t : ℤ) * c := by
+    rw [hW, show (p : ℤ) ^ k * W - (t : ℤ) * (p : ℤ) ^ k * c = (p : ℤ) ^ k * (W - (t : ℤ) * c)
+      by ring, pow_succ] at hV
+    exact (mul_dvd_mul_iff_left (pow_ne_zero k hp0)).1 hV
+  have hpZ : Prime (p : ℤ) := Nat.prime_iff_prime_int.1 hp
+  have hWnd : ¬ (p : ℤ) ∣ W := by
+    intro h
+    have htc : (p : ℤ) ∣ (t : ℤ) * c := by
+      have := dvd_sub h hWt
+      rwa [sub_sub_cancel] at this
+    rcases hpZ.dvd_or_dvd htc with h' | h'
+    · exact ht (Int.natCast_dvd_natCast.1 h')
+    · exact hc' h'
+  -- (3) pairing modulo `N³`
+  have hpair : ((p ^ k * t : ℕ) : ℤ) ^ 3 ∣ 2 * ∑ i ∈ Ico 1 (p ^ k * t), ((i : ℕ) : ℤ) ^ (m' + 3) -
+      ((m' + 3 : ℕ) : ℤ) * ((p ^ k * t : ℕ) : ℤ) *
+        ∑ i ∈ Ico 1 (p ^ k * t), ((i : ℕ) : ℤ) ^ (m' + 2) :=
+    OMA.A284760H331.pair2 (p ^ k * t) (m' + 1) ⟨r, hr⟩ hev.add_one
+  have hVeq : ∑ i ∈ Ico 1 (p ^ k * t), ((i : ℕ) : ℤ) ^ (m' + 2) =
+      ∑ i ∈ range (p ^ k * t), ((i : ℕ) : ℤ) ^ (m' + 2) := by
+    rw [range_eq_Ico, sum_eq_sum_Ico_succ_bot hpos]
+    simp
+  rw [hVeq, hW] at hpair
+  -- (4) contradiction
+  have hS : (p : ℤ) ^ (2 * k + 1) ∣ 2 * ∑ i ∈ Ico 1 (p ^ k * t), ((i : ℕ) : ℤ) ^ (m' + 3) := by
+    have hdvd : (p ^ k * t) ^ 4 ∣ ∑ i ∈ Ico 1 (p ^ k * t), i ^ (m' + 3) :=
+      Nat.dvd_of_mod_eq_zero h0
+    have hpd : p ^ (2 * k + 1) ∣ ∑ i ∈ Ico 1 (p ^ k * t), i ^ (m' + 3) := by
+      refine dvd_trans ?_ hdvd
+      rw [mul_pow, ← pow_mul]
+      exact dvd_mul_of_dvd_left (pow_dvd_pow p (by omega)) _
+    have := Int.natCast_dvd_natCast.2 hpd
+    push_cast at this
+    exact dvd_mul_of_dvd_right this 2
+  have hpN : (p : ℤ) ^ (2 * k + 1) ∣ ((p ^ k * t : ℕ) : ℤ) ^ 3 := by
+    push_cast
+    rw [mul_pow, ← pow_mul]
+    exact dvd_mul_of_dvd_left (pow_dvd_pow _ (by omega)) _
+  have hC : (p : ℤ) ^ (2 * k + 1) ∣
+      ((m' + 3 : ℕ) : ℤ) * ((p ^ k * t : ℕ) : ℤ) * ((p : ℤ) ^ k * W) := by
+    have := dvd_sub hS (dvd_trans hpN hpair)
+    rwa [sub_sub_cancel] at this
+  have hC' : (p : ℤ) ∣ ((m' + 3 : ℕ) : ℤ) * t * W := by
+    rw [show ((m' + 3 : ℕ) : ℤ) * ((p ^ k * t : ℕ) : ℤ) * ((p : ℤ) ^ k * W) =
+        (p : ℤ) ^ (2 * k) * (((m' + 3 : ℕ) : ℤ) * t * W) by push_cast; ring, pow_succ] at hC
+    exact (mul_dvd_mul_iff_left (pow_ne_zero _ hp0)).1 hC
+  rcases hpZ.dvd_or_dvd hC' with h | h
+  · rcases hpZ.dvd_or_dvd h with h | h
+    · have hpe : p ∣ m' + 3 := Int.natCast_dvd_natCast.1 h
+      have hpe2 : p ∣ m' + 3 + 2 := by
+        rw [show m' + 3 + 2 = p ^ k * t by omega]
+        exact dvd_mul_of_dvd_left (dvd_pow_self p (by omega)) t
+      have : p ∣ 2 := (Nat.dvd_add_right hpe).1 hpe2
+      have := Nat.le_of_dvd (by norm_num) this
+      omega
+    · exact ht (Int.natCast_dvd_natCast.1 h)
+  · exact hWnd h
